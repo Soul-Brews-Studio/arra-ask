@@ -1,13 +1,14 @@
 {
   "name": "ask",
   "version": "0.1.0",
-  "description": "Ask the oracle a question and get a cited answer over hybrid search: POST /api/ask, the oracle_ask MCP tool and the Ask page. An LLM writes the answer when ORACLE_ASK_LLM and ORACLE_ASK_LLM_URL are set; otherwise the answer is extractive.",
+  "description": "Ask the oracle a question and get a cited answer over hybrid search: POST /api/ask, the oracle_ask MCP tool and the Ask page. An LLM writes the answer when the server has ORACLE_ASK_LLM and ORACLE_ASK_LLM_URL set; otherwise the answer is extractive.",
   "entry": "./index.ts",
   "tier": "standard",
-  "sdk": "^0.2.0",
+  "sdk": "^0.2.2",
   "host": {
     "needs": [
       "documents.retrieve",
+      "llm",
       "tenant"
     ]
   },
@@ -113,18 +114,5 @@
         ]
       }
     }
-  ],
-  "configSchema": {
-    "type": "object",
-    "properties": {
-      "llm": {
-        "type": "boolean",
-        "description": "Let an LLM write the answer. Unset: ORACLE_ASK_LLM decides (1, true or yes)."
-      },
-      "llmUrl": {
-        "type": "string",
-        "description": "The LLM endpoint the question and sources are POSTed to. Unset: ORACLE_ASK_LLM_URL."
-      }
-    }
-  }
+  ]
 }

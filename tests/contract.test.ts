@@ -38,7 +38,7 @@ describe('the loader accepts the plugin', () => {
     expect(found.def.name).toBe('ask');
     expect(found.def.pages).toEqual(manifest.pages);
     expect(found.def.menu).toEqual(manifest.menu);
-    expect(Object.keys(found.def.config)).toEqual(['llm', 'llmUrl']);
+    expect(found.def.config ?? {}).toEqual({});
     expect([...found.def.provides].sort()).toEqual(['api', 'mcp', 'menu', 'page']);
   });
 
@@ -63,11 +63,5 @@ describe('what the loader refuses (so a break would show here)', () => {
   test('an sdk range this server does not satisfy degrades it too', async () => {
     const { runtime } = await load(change((m) => { m.sdk = '^9.0.0'; }));
     expect(runtime.pluginStatuses()[0]).toMatchObject({ status: 'degraded', error: expect.stringContaining('^9.0.0') });
-  });
-
-  test('a setting of the wrong type skips the plugin with a warning', async () => {
-    const { runtime, warnings } = await load(change((m) => { m.config = { llm: 'yes' }; }));
-    expect(runtime.pluginCount).toBe(0);
-    expect(warnings.join('\n')).toContain('llm');
   });
 });

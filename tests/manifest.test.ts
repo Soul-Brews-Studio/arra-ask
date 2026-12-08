@@ -29,13 +29,12 @@ describe('the surfaces core had', () => {
 });
 
 describe('the host', () => {
-  test('asks for the evidence step and the tenant, against an SDK that has them', () => {
-    expect(manifest.sdk).toBe('^0.2.0');
-    expect(manifest.host).toEqual({ needs: ['documents.retrieve', 'tenant'] });
+  test('asks for the evidence step, the model and the tenant, against an SDK that has them (host.llm came with 0.2.2)', () => {
+    expect(manifest.sdk).toBe('^0.2.2');
+    expect(manifest.host).toEqual({ needs: ['documents.retrieve', 'llm', 'tenant'] });
   });
 
-  test('settings: llm and llmUrl, both optional', () => {
-    expect(Object.keys(manifest.configSchema.properties)).toEqual(['llm', 'llmUrl']);
-    expect(manifest.configSchema.required).toBeUndefined();
+  test('no settings of its own: the model is the server\'s (ORACLE_ASK_LLM, ORACLE_ASK_LLM_URL)', () => {
+    expect(manifest.configSchema).toBeUndefined();
   });
 });

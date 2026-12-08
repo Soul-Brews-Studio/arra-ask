@@ -1,28 +1,24 @@
 // The handlers with a stand-in host: what they ask of host.documents.retrieve, how they answer, and how they treat the model.
 // No arra checkout and no real model: the evidence is canned and `fetch` is a stub.
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { ask, askTool } from '../index.ts';
 import type { HostRetrieveInput, HostRetrieveResult } from '../plugin-sdk.d.ts';
 
+type FakeLlm = { available(): boolean; ask(prompt: unknown, opts?: { signal?: AbortSignal }): Promise<unknown> };
 const doc = (id: string, content: string, extra: Record<string, unknown> = {}) => ({ id, type: 'learning', content, source_file: `notes/${id}.md`, concepts: [], source: 'fts', score: 0.8, ...extra });
 const evidence = (results = [doc('a', 'Alpha is first.'), doc('b', 'Beta is second.')], extra: Record<string, unknown> = {}): HostRetrieveResult =>
   ({ ok: true, results, total: results.length, warning: undefined, vectorAvailable: false, asOf: {}, ...extra }) as HostRetrieveResult;
 
-function ctx(body: unknown, answer: HostRetrieveResult = evidence(), config: Record<string, unknown> = {}, signal = new AbortController().signal) {
+function ctx(body: unknown, answer: HostRetrieveResult = evidence(), llm?: FakeLlm, signal = new AbortController().signal) {
   const asked: HostRetrieveInput[] = [];
   const host = {
+    ...(llm ? { llm } : {}),
     documents: { retrieve: async (input: HostRetrieveInput) => { asked.push(input); return answer; } },
     tenant: { where: () => ({ clause: '', params: [] as string[] }) },
   };
-  return { asked, ctx: { source: 'api', plugin: 'ask', body, config, host, signal, request: new Request('http://local/api/ask', { method: 'POST' }) } as any };
+  return { asked, ctx: { source: 'api', plugin: 'ask', body, config: {}, host, signal, request: new Request('http://local/api/ask', { method: 'POST' }) } as any };
 }
 
-const savedFetch = globalThis.fetch;
-const savedEnv = { flag: process.env.ORACLE_ASK_LLM, url: process.env.ORACLE_ASK_LLM_URL };
-afterEach(() => {
-  globalThis.fetch = savedFetch;
-  for (const [key, value] of [['ORACLE_ASK_LLM', savedEnv.flag], ['ORACLE_ASK_LLM_URL', savedEnv.url]] as const) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
-});
 const json = async (res: Response) => JSON.parse(await res.text());
 
 describe('what it asks of the host', () => {
@@ -84,61 +80,52 @@ describe('the answer', () => {
   });
 });
 
-describe('the model', () => {
-  const answer = JSON.stringify({ answer: 'Alpha, per [1] and [9].', citations: [1, 9], noEvidence: false });
-
-  function stubFetch(reply: () => Response | Promise<Response>) {
-    const calls: { url: string; init: RequestInit }[] = [];
-    globalThis.fetch = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return reply(); }) as never;
-    return calls;
+describe('the model (host.llm: the server\'s ORACLE_ASK_LLM and ORACLE_ASK_LLM_URL)', () => {
+  const reply = JSON.stringify({ answer: 'Alpha, per [1] and [9].', citations: [1, 9], noEvidence: false });
+  function fakeLlm(answer: () => unknown, available = true) {
+    const calls: { prompt: any; signal?: AbortSignal }[] = [];
+    const llm: FakeLlm = { available: () => available, ask: async (prompt, opts) => { calls.push({ prompt, signal: opts?.signal }); return answer(); } };
+    return { llm, calls };
   }
 
-  test('stays off unless ORACLE_ASK_LLM and ORACLE_ASK_LLM_URL are both set; with them it POSTs the prompt and the handler\'s abort signal', async () => {
-    const calls = stubFetch(() => new Response(answer));
-    delete process.env.ORACLE_ASK_LLM; process.env.ORACLE_ASK_LLM_URL = 'http://model.local/ask';
-    expect((await json(await ask(ctx({ question: 'who' }).ctx))).data.mode).toBe('extractive');
-    expect(calls).toHaveLength(0);
-    process.env.ORACLE_ASK_LLM = 'yes';
+  test('no model call when the server has none, or when the request says llm:false; the answer is extractive', async () => {
+    const off = fakeLlm(() => reply, false);
+    expect((await json(await ask(ctx({ question: 'who' }, evidence(), off.llm).ctx))).data.mode).toBe('extractive');
+    const on = fakeLlm(() => reply);
+    await ask(ctx({ question: 'who', llm: false }, evidence(), on.llm).ctx);
+    expect((await json(await ask(ctx({ question: 'who' }).ctx))).data.mode).toBe('extractive'); // a host without llm at all
+    expect([off.calls.length, on.calls.length]).toEqual([0, 0]);
+  });
+
+  test('asks the model with the question and the sources, and the handler\'s abort signal', async () => {
+    const { llm, calls } = fakeLlm(() => reply);
     const controller = new AbortController();
-    const body = await json(await ask(ctx({ question: 'who' }, evidence(), {}, controller.signal).ctx));
+    const body = await json(await ask(ctx({ question: 'who' }, evidence(), llm, controller.signal).ctx));
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('http://model.local/ask');
-    expect(calls[0].init.signal).toBe(controller.signal);
-    expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ question: 'who', sources: [{ id: 'a' }, { id: 'b' }] });
+    expect(calls[0].signal).toBe(controller.signal);
+    expect(calls[0].prompt).toMatchObject({ question: 'who', sources: [{ id: 'a' }, { id: 'b' }] });
     expect([body.data.mode, body.answer, body.citationIndexes]).toEqual(['llm', 'Alpha, per [1] and [9].', [1]]); // [9] is no source
   });
 
-  test('the plugin settings stand in for the environment, and llm:false still means no call', async () => {
-    const calls = stubFetch(() => new Response(answer));
-    delete process.env.ORACLE_ASK_LLM; delete process.env.ORACLE_ASK_LLM_URL;
-    const settings = { llm: true, llmUrl: 'http://configured.local/x' };
-    expect((await json(await ask(ctx({ question: 'who' }, evidence(), settings).ctx))).data.mode).toBe('llm');
-    expect(calls[0].url).toBe('http://configured.local/x');
-    await ask(ctx({ question: 'who', llm: false }, evidence(), settings).ctx);
-    expect(calls).toHaveLength(1);
-    process.env.ORACLE_ASK_LLM = '1'; process.env.ORACLE_ASK_LLM_URL = 'http://env.local/x';
-    await ask(ctx({ question: 'who' }, evidence(), { llm: false }).ctx); // a setting of false beats the environment
-    expect(calls).toHaveLength(1);
-  });
-
   test.each([
-    ['a 500 from the model', () => new Response('down', { status: 500 })],
-    ['prose that is not JSON', () => new Response('I cannot say.')],
-    ['a model that throws', () => { throw new Error('connection refused'); }],
-  ])('%s falls back to the extractive answer, never a 5xx', async (_name, reply) => {
-    stubFetch(reply as never);
-    process.env.ORACLE_ASK_LLM = '1'; process.env.ORACLE_ASK_LLM_URL = 'http://model.local/ask';
-    const res = await ask(ctx({ question: 'who' }).ctx);
+    ['prose that is not JSON', () => 'I cannot say.'],
+    ['a model that throws', () => { throw new Error('ask LLM endpoint failed (500)'); }],
+    ['a reply with no answer', () => '{"citations":[1]}'],
+  ])('%s falls back to the extractive answer, never a 5xx', async (_name, answer) => {
+    const res = await ask(ctx({ question: 'who' }, evidence(), fakeLlm(answer as never).llm).ctx);
     expect([res.status, (await json(res)).data.mode]).toEqual([200, 'extractive']);
   });
 
-  test('a call the handler\'s timeout aborts ends as the extractive answer, and the abort reached fetch', async () => {
+  test('a fenced JSON block and a bare object are both read', async () => {
+    const fenced = await json(await ask(ctx({ question: 'who' }, evidence(), fakeLlm(() => `\`\`\`json\n${reply}\n\`\`\``).llm).ctx));
+    const bare = await json(await ask(ctx({ question: 'who' }, evidence(), fakeLlm(() => JSON.parse(reply)).llm).ctx));
+    expect([fenced.data.mode, bare.data.mode]).toEqual(['llm', 'llm']);
+  });
+
+  test('a call the handler\'s timeout aborts ends as the extractive answer', async () => {
     const controller = new AbortController();
-    globalThis.fetch = ((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
-      init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
-    })) as never;
-    process.env.ORACLE_ASK_LLM = '1'; process.env.ORACLE_ASK_LLM_URL = 'http://model.local/ask';
-    const pending = ask(ctx({ question: 'who' }, evidence(), {}, controller.signal).ctx);
+    const hang = fakeLlm(() => new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('aborted')))));
+    const pending = ask(ctx({ question: 'who' }, evidence(), hang.llm, controller.signal).ctx);
     setTimeout(() => controller.abort(), 10);
     expect((await json(await pending)).data.mode).toBe('extractive');
   });

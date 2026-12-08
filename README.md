@@ -11,7 +11,7 @@ maw ask --help
 
 Update: `maw plugin update ask`
 
-Needs an arra with `host.documents.retrieve` (SDK 0.2.x with the ask card, arra-oracle-v3 #3136). On an older arra the plugin shows as `degraded` and names the missing member.
+Needs an arra with `host.documents.retrieve` and `host.llm` (SDK 0.2.2 with the ask card, arra-oracle-v3 #3136). On an older arra the plugin shows as `degraded` and names the missing member.
 
 ## Quick start
 
@@ -30,16 +30,18 @@ Without an LLM the answer is extractive: the top three excerpts, each with its `
 
 ## Configuration
 
-| setting | environment | meaning |
-|---|---|---|
-| `llm` (boolean) | `ORACLE_ASK_LLM` (`1`, `true` or `yes`) | let an LLM write the answer; a setting, when set, wins over the environment |
-| `llmUrl` (string) | `ORACLE_ASK_LLM_URL` | the endpoint the question and the sources are POSTed to as JSON; it answers `{ "answer", "citations": [1], "noEvidence": false }` (text or a fenced block is fine) |
+The plugin has no settings of its own: the model is the server's, reached through `host.llm`.
 
-Settings are edited on the Plugins page or with `oracle_plugin_set`. An LLM that fails, times out or answers something that is not that JSON gives the extractive answer, never an error.
+| environment (on the arra server) | meaning |
+|---|---|
+| `ORACLE_ASK_LLM` (`1`, `true` or `yes`) | let an LLM write the answer |
+| `ORACLE_ASK_LLM_URL` | the endpoint the question and the sources are POSTed to as JSON; it answers `{ "answer", "citations": [1], "noEvidence": false }` (text or a fenced block is fine) |
+
+An LLM that fails, times out or answers something that is not that JSON gives the extractive answer, never an error.
 
 ## Notes
 
-- The plugin owns no table and writes nothing. Evidence comes from `ctx.host.documents.retrieve`, which is core's own search (tenant rules, as-of filter, entity re-rank, supersede flags); the plugin ranks, cites and writes the answer.
+- The plugin owns no table and writes nothing. Evidence comes from `ctx.host.documents.retrieve`, which is core's own search (tenant rules, as-of filter, entity re-rank, supersede flags); the plugin ranks, cites and writes the answer, asking the model through `ctx.host.llm` (the handler's abort signal ends the request when the 60 s timeout passes).
 - `POST /api/ask` and `oracle_ask` carry a 60 s timeout (`timeoutMs`); arra's own request cap is 30 s (`ARRA_REQUEST_TIMEOUT_MS`), so a model slower than that needs it raised.
 - A plugin route is not wrapped by core's response middleware, so the plugin builds the same bytes: `{ success, data, ...fields }`, the `x-oracle-tenant` header, and Elysia's 422 report for a body of the wrong type (`tests/golden/` holds core's answers). Three differences remain, all in the host: a 422 also carries `cache-control` and `referrer-policy`, a body that is not JSON answers the text `Bad Request`, and a 405 says `application/json;charset=utf-8`.
 - The saved Studio tab `ask:/ask` and the saved on/off of the feature live under the plugin name `ask`; keep it.

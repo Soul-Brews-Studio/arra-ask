@@ -46,7 +46,7 @@ describe('plugin.json matches the files', () => {
 
   test('`provides` is left to be derived, and `host.needs` names only what the code uses', () => {
     expect('provides' in manifest).toBe(false);
-    expect(manifest.host.needs).toEqual(['documents.retrieve', 'tenant']);
+    expect(manifest.host.needs).toEqual(['documents.retrieve', 'llm', 'tenant']);
     expect(manifest.host.write).toBeUndefined(); // ask writes nothing and owns no table
   });
 });

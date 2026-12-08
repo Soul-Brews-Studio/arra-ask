@@ -1,6 +1,14 @@
 // Ranking, sources, citations and the answer. Copied from arra-oracle-v3 src/routes/ask/synthesis.ts at 43983c53; changed: the
-// SearchResult type is local and the env LLM client moved to ask-llm.ts (it takes the handler's abort signal).
-import type { AskClient, AskPrompt, AskSource } from './ask-llm.ts';
+// SearchResult type is local and the AskSource, AskPrompt and AskClient types live here, and the model is reached through host.llm (ask-answer.ts).
+export type AskSource = {
+  index: number; id: string; type: string; title: string; sourceFile: string; score: number; confidence: number;
+  excerpt: string; stale: boolean; supersededBy?: string; supersededAt?: string | null; supersededReason?: string | null;
+  entityMatches?: string[]; chunk?: { index?: number; lineStart?: number; lineEnd?: number };
+  /** Found by a keyword match (fts or hybrid). A MATCH is evidence whatever its bm25 size, which is ~0 in a tiny corpus. */
+  keyword?: boolean;
+};
+export type AskPrompt = { instruction: string; question: string; sources: AskSource[] };
+export type AskClient = (prompt: AskPrompt) => Promise<unknown>;
 
 /** The fields of a search result this file reads (core's SearchResult, src/server/types.ts, has more). */
 export interface SearchResult {

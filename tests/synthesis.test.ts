@@ -1,8 +1,7 @@
 // The ranking and the answer, on evidence chosen to sit where a changed constant would move it. The golden record holds the
 // numbers core printed; these hold the ordering and the evidence rule, which a small change to a weight would not show there.
 import { describe, expect, test } from 'bun:test';
-import { citationsFrom, rankAskResults, sourcesFrom, synthesize, warningsFrom, type SearchResult } from '../ask-synthesis.ts';
-import type { AskSource } from '../ask-llm.ts';
+import { citationsFrom, rankAskResults, sourcesFrom, synthesize, warningsFrom, type AskSource, type SearchResult } from '../ask-synthesis.ts';
 
 type P = { score: number; concepts: number; entity: number; stale: boolean; file: boolean };
 const result = (id: string, p: P): SearchResult => ({
