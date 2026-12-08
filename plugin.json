@@ -1,6 +1,6 @@
 {
   "name": "ask",
-  "version": "26.12.8-alpha.1436",
+  "version": "26.12.8-alpha.1517",
   "description": "Ask the oracle a question and get a cited answer over hybrid search: POST /api/ask, the oracle_ask MCP tool and the Ask page. An LLM writes the answer when the server has ORACLE_ASK_LLM and ORACLE_ASK_LLM_URL set; otherwise the answer is extractive.",
   "entry": "./index.ts",
   "tier": "standard",
