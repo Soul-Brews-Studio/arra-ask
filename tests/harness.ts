@@ -42,6 +42,7 @@ export async function boot({ plugin }: { plugin: boolean }) {
   const llm = stubLlm();
   Object.assign(process.env, { ORACLE_DATA_DIR: data, ORACLE_DB_PATH: join(data, 'oracle.db'), ORACLE_EMBEDDER: 'none', ORACLE_ASK_LLM: '1', ORACLE_ASK_LLM_URL: llm.url });
   for (const name of ['ARRA_API_TOKEN', 'ARRA_API_KEY', 'ORACLE_TENANT_ID', 'ORACLE_TENANT', 'ORACLE_TENANT_TOKENS', 'ORACLE_TENANT_API_KEYS', 'ORACLE_HTTP_URL']) delete process.env[name];
+  // a core that still has its own ask: switch it off so the plugin answers; one that no longer has it ignores the name
   if (plugin) process.env.ORACLE_DISABLE_EXTENSION = 'ask'; else delete process.env.ORACLE_DISABLE_EXTENSION;
   process.chdir(data);
   const dbModule = await arra('db/index.ts');
