@@ -57,3 +57,5 @@ just build-page      # after a change to page/
 ```
 
 `just test` runs `bun test --isolate tests/`: the loader contract, the handlers with a stand-in host and a stub model, and the replay of `tests/golden/` through a real arra app. No test reaches a real LLM. `tests/golden/` was recorded from core's own ask (`just golden`, from an arra that still has it).
+
+Versioning: CalVer `yy.m.d-alpha.HMM`, `just calver` to bump.
