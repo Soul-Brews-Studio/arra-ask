@@ -3,11 +3,16 @@
 // The script leaves react, react-router-dom and @arra/ui to the Studio (its import map lends them, docs/design/plugin-sdk.md),
 // so the page runs on the Studio's one React. The CSS is Tailwind's utilities for the classes under page/ only, with the
 // Studio's @theme tokens (frontend/src/index.css at 43983c53) and no preflight, so it adds rules and resets nothing.
+// Every utility carries the `ask:` prefix (`ask:flex`, `ask:sm:flex-row`) and so do the theme variables (`--ask-spacing`). The Studio
+// has its own `.flex`, `.lg\:hidden` ...; an unprefixed `.flex` in this sheet, linked after the Studio's, overrode the Studio's
+// `lg:hidden` on the header's phone cluster and drew a second "live" pill and a "Menu" button over the header on /ask.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ARRA_DIR, root } from '../tests/helpers.ts';
 
+/** The utility prefix: every class this page's CSS defines starts with it, so the sheet can never restyle the Studio's own elements. */
+export const PREFIX = 'ask';
 export const EXTERNAL = ['react', 'react-dom/client', 'react/jsx-runtime', 'react-router-dom', '@arra/ui'];
 const TOKENS = `
   --color-bg-primary: #0a0a0f; --color-bg-secondary: #0f0f1a; --color-bg-card: #0f0f14;
@@ -25,7 +30,7 @@ export async function buildCss(): Promise<string> {
   const arraRequire = createRequire(join(ARRA_DIR, 'package.json'));
   const { compile } = arraRequire('@tailwindcss/node');
   const { Scanner } = arraRequire('@tailwindcss/oxide');
-  const input = `@import "tailwindcss/theme.css" layer(theme);\n@theme {${TOKENS}\n}\n@import "tailwindcss/utilities.css" layer(utilities);\n`;
+  const input = `@import "tailwindcss/theme.css" layer(theme) prefix(${PREFIX});\n@theme {${TOKENS}\n}\n@import "tailwindcss/utilities.css" layer(utilities) prefix(${PREFIX});\n`;
   const compiler = await compile(input, { base: ARRA_DIR, onDependency: () => {} });
   const candidates = new Scanner({ sources: [{ base: join(root, 'page'), pattern: '**/*.tsx', negated: false }] }).scan();
   return compiler.build(candidates);

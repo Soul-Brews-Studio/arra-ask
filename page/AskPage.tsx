@@ -43,11 +43,11 @@ export function AskPage({ client, initialResponse, initialQuestion = '' }: Props
     <PageShell width="wide">
       <PageHeader title="Ask the Oracle" subtitle={askSummary(state === 'ready' ? response : null)} />
 
-      <form aria-label="Ask Oracle form" onSubmit={submit} className="mb-6 rounded-xl border border-border bg-bg-card px-5 py-4">
-        <label className="mb-1.5 block font-mono text-xs text-text-muted" htmlFor="ask-question">question</label>
+      <form aria-label="Ask Oracle form" onSubmit={submit} className="ask:mb-6 ask:rounded-xl ask:border ask:border-border ask:bg-bg-card ask:px-5 ask:py-4">
+        <label className="ask:mb-1.5 ask:block ask:font-mono ask:text-xs ask:text-text-muted" htmlFor="ask-question">question</label>
         <textarea
           id="ask-question"
-          className={`${UI.textarea} min-h-24 resize-y`}
+          className={`${UI.textarea} ask:min-h-24 ask:resize-y`}
           placeholder="What does the Oracle know about…"
           value={question}
           onChange={(e) => setQuestion(e.currentTarget.value)}
@@ -55,9 +55,9 @@ export function AskPage({ client, initialResponse, initialQuestion = '' }: Props
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
           }}
         />
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex-1">
-            <span className="mb-1.5 block font-mono text-xs text-text-muted">as of (optional)</span>
+        <div className="ask:mt-3 ask:flex ask:flex-col ask:gap-3 ask:sm:flex-row ask:sm:items-end">
+          <label className="ask:flex-1">
+            <span className="ask:mb-1.5 ask:block ask:font-mono ask:text-xs ask:text-text-muted">as of (optional)</span>
             <input className={UI.input} type="datetime-local" value={asOf} onChange={(e) => setAsOf(e.currentTarget.value)} />
           </label>
           <button
@@ -68,7 +68,7 @@ export function AskPage({ client, initialResponse, initialQuestion = '' }: Props
             {loading ? 'Consulting…' : 'Ask'}
           </button>
         </div>
-        {state === 'error' && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+        {state === 'error' && <p role="alert" className="ask:mt-3 ask:text-sm ask:text-red-400">{error}</p>}
       </form>
 
       {response && <WarningPanel warnings={response.warnings} />}
@@ -77,7 +77,7 @@ export function AskPage({ client, initialResponse, initialQuestion = '' }: Props
           Answers link each claim to the indexed source it came from, and say so when there is no evidence.
         </EmptyState>
       )}
-      {loading && <div className="py-12 text-center font-mono text-sm text-text-muted">Consulting indexed memory…</div>}
+      {loading && <div className="ask:py-12 ask:text-center ask:font-mono ask:text-sm ask:text-text-muted">Consulting indexed memory…</div>}
       {response && !loading && <AskResult response={response} />}
     </PageShell>
   );
